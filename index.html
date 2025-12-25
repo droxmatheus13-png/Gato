@@ -1,0 +1,399 @@
+<!DOCTYPE html>
+<html lang="pt-br">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>Bonz's: The Mimic Within - Chapter 1 FINALE</title>
+    <style>
+        :root { --red: #ff0000; --green: #00ff00; --blue: #0088ff; --gold: #ffd700; --static-alpha: rgba(255,255,255,0.03); }
+        body { margin: 0; overflow: hidden; background: #000; font-family: 'Courier New', monospace; color: white; user-select: none; cursor: crosshair; }
+        
+        /* FULL SCREEN OVERLAYS */
+        .full-screen { position: fixed; top: 0; left: 0; width: 100%; height: 100%; display: flex; flex-direction: column; align-items: center; justify-content: center; z-index: 1000; transition: opacity 1s ease-in-out; }
+        #menu-inicial { background: radial-gradient(circle, #200000 0%, #000000 100%); }
+        #jumpscare-overlay { z-index: 10000; display: none; background: #000; }
+        #static-fx { position: fixed; top: 0; left: 0; width: 100%; height: 100%; background: url('https://media.giphy.com/media/oEI9uWUqnW3Fe/giphy.gif'); opacity: 0.04; pointer-events: none; z-index: 5000; display: none; }
+        #post-credits-overlay { background: #000; z-index: 20000; display: none; opacity: 0; }
+        #post-credits-text { font-size: 2.5rem; color: #bbb; text-align: center; margin: 20px; text-shadow: 0 0 10px rgba(255,255,255,0.1); }
+        #post-credits-cam-feed { width: 80%; max-width: 800px; height: 450px; background: #000; border: 5px solid #333; margin: 20px auto; position: relative; overflow: hidden; display: flex; align-items: center; justify-content: center; font-size: 2rem; color: #555; }
+        
+        /* HUD & UI */
+        #hud-container { position: absolute; top: 0; left: 0; width: 100%; height: 100%; pointer-events: none; z-index: 100; display: none; }
+        #objective-card { position: absolute; top: 20px; left: 20px; background: rgba(0,0,0,0.85); padding: 15px; border-left: 5px solid var(--red); box-shadow: 0 0 15px rgba(255,0,0,0.15); font-size: 0.9rem; }
+        #status-bars { position: absolute; top: 20px; right: 20px; text-align: right; }
+        .bar-wrap { width: 180px; height: 12px; background: #222; border: 1px solid #444; margin-top: 8px; position: relative; }
+        .bar-fill { height: 100%; transition: width 0.3s ease-out; }
+        #sono-fill { background: linear-gradient(90deg, #6a0dad, #a020f0); width: 0%; }
+        #power-fill { background: linear-gradient(90deg, #00ff00, #008800); width: 100%; }
+
+        /* MONITOR INTERFACE */
+        #monitor-ui { position: fixed; top: 0; left: 0; width: 100%; height: 100%; background: #080808; z-index: 2000; border: 20px solid #1a1a1a; display: none; flex-direction: column; box-sizing: border-box; }
+        #monitor-header { background: #111; padding: 15px; display: flex; gap: 15px; border-bottom: 2px solid #333; }
+        .tab-btn { background: #222; color: #fff; border: 1px solid #444; padding: 10px 20px; cursor: pointer; font-family: 'Courier New', monospace; }
+        .tab-btn.active { border-color: var(--green); color: var(--green); }
+        #cam-content { flex: 1; display: flex; padding: 10px; gap: 10px; }
+        #cam-render { flex: 2; background: #000; position: relative; border: 2px solid #222; display: flex; align-items: center; justify-content: center; overflow: hidden; }
+        #cam-render img { width: 100%; height: 100%; object-fit: cover; opacity: 0.7; }
+        #cam-render .cam-label { position: absolute; top: 10px; left: 10px; color: var(--green); font-size: 1.2rem; text-shadow: 0 0 5px #0f0; }
+        #cam-controls { flex: 1; display: grid; grid-template-columns: repeat(4, 1fr); gap: 5px; }
+        .cam-node { background: #151515; border: 1px solid #333; color: #777; font-size: 0.7rem; cursor: pointer; padding: 8px; }
+        .cam-node.active { background: #222; color: var(--green); border-color: var(--green); }
+
+        /* INTERAÇÃO */
+        #interact-prompt { position: absolute; bottom: 15%; left: 50%; transform: translateX(-50%); background: rgba(255,255,255,0.1); padding: 15px 30px; border: 1px solid #fff; display: none; z-index: 500; cursor: pointer; }
+
+        /* ANIMAÇÕES GERAIS */
+        @keyframes fade-in { from { opacity: 0; } to { opacity: 1; } }
+        .fade-in { animation: fade-in 1s forwards; }
+        @keyframes shake { 0%, 100% { transform: translate(0,0); } 25% { transform: translate(5px, 5px); } 75% { transform: translate(-5px, -5px); } }
+        .shake-camera { animation: shake 0.1s infinite; }
+        @keyframes jumpscare-pulse { 0% { transform: scale(0.8); filter: brightness(1); } 50% { transform: scale(1.05); filter: brightness(1.5); } 100% { transform: scale(0.8); filter: brightness(1); } }
+        #jumpscare-img { width: 100%; height: 100%; object-fit: contain; animation: jumpscare-pulse 0.3s infinite alternate; }
+
+        /* ANIMATRONIC VISUALS (para o Three.js) */
+        .animatronic-mesh { /* Estilos para o modelo 3D do animatronic no Three.js, ex: */
+            /* filter: drop-shadow(0 0 10px purple); */
+        }
+
+    </style>
+</head>
+<body>
+
+    <div id="static-fx"></div>
+
+    <div id="menu-inicial" class="full-screen">
+        <h1 style="color:var(--red); font-size: 4rem; margin: 0; text-shadow: 0 0 20px rgba(255,0,0,0.5);">BONZ'S</h1>
+        <p style="letter-spacing: 8px; color: #555;">MEMÓRIAS DE UM FUNTIME</p>
+        <div style="margin-top: 50px;">
+            <button class="tab-btn" onclick="startGame()" style="font-size: 1.5rem;">INICIAR TURNO</button>
+        </div>
+    </div>
+
+    <div id="jumpscare-overlay" class="full-screen">
+        <div id="jumpscare-content" style="width:100%; height:100%; display:flex; align-items:center; justify-content:center;">
+            <img id="jumpscare-img" src="">
+        </div>
+        <h1 id="jumpscare-text" style="position:absolute; color:white; font-size:4rem; text-shadow: 0 0 15px red; z-index:11000;"></h1>
+    </div>
+
+    <div id="hud-container">
+        <div id="objective-card">MISSÃO: <br><span id="obj-task" style="color:var(--green)">Vá até o balde nos fundos.</span></div>
+        <div id="status-bars">
+            ENERGIA <div class="bar-wrap"><div id="power-fill" class="bar-fill"></div></div>
+            SONOLÊNCIA <div class="bar-wrap"><div id="sono-fill" class="bar-fill"></div></div>
+        </div>
+    </div>
+
+    <div id="interact-prompt" onclick="onInteract()">PRESSIONE PARA INTERAGIR</div>
+
+    <div id="monitor-ui">
+        <div id="monitor-header">
+            <button class="tab-btn active" id="btn-tab-cams" onclick="setTab('cams')">CÂMERAS</button>
+            <button class="tab-btn" id="btn-tab-bonnie" onclick="setTab('bonnie')">ALIADO: BONNIE</button>
+            <button class="tab-btn" style="margin-left:auto; background:#400;" onclick="toggleMonitor()">DESLIGAR</button>
+        </div>
+        <div id="cam-content">
+            <div id="cam-render">
+                <div class="cam-label" id="cam-label">CAM 01 - PALCO</div>
+                <img id="cam-feed-img" src="https://via.placeholder.com/800x450/000000/FFFFFF?text=CAM+01+FEED" alt="Camera Feed">
+                <div id="cam-static-overlay" style="position:absolute; width:100%; height:100%; background:url('https://media.giphy.com/media/oEI9uWUqnW3Fe/giphy.gif'); opacity:0.1; pointer-events:none;"></div>
+            </div>
+            <div id="cam-controls"></div>
+        </div>
+        <div id="bonnie-content" style="display:none; padding:40px;">
+            <h1 style="color:var(--blue)">UNIDADE DE SUPORTE: BONNIE</h1>
+            <p>Posição Atual: <strong id="bonnie-pos">ESCRITÓRIO</strong></p>
+            <button class="tab-btn" onclick="cmdBonnie('DUTO')">PROTEGER DUTO DO TETO</button>
+            <button class="tab-btn" onclick="cmdBonnie('ESCRITORIO')" style="margin-top:10px;">RETORNAR AO LADO DO MICHAEL</button>
+        </div>
+    </div>
+
+    <div id="post-credits-overlay" class="full-screen">
+        <div id="post-credits-cam-feed">
+            <img id="post-credits-img" src="" style="width:100%; height:100%; object-fit:cover;">
+            <div style="position:absolute; top:10px; left:10px; color:var(--green); font-size:1.5rem; text-shadow:0 0 5px #0f0;">CAM 01 - PALCO [04:12 AM]</div>
+            <div style="position:absolute; bottom:10px; left:10px; color:var(--green); font-size:1.5rem; text-shadow:0 0 5px #0f0;" id="post-credits-sublabel"></div>
+        </div>
+        <h1 id="post-credits-text-line" style="margin-top:40px;"></h1>
+    </div>
+
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+    <script>
+        // --- GAME STATE VARIABLES ---
+        let scene, camera, renderer, flashLight;
+        let gameState = "MENU", pcOpen = false, sonolencia = 0, energia = 100;
+        let items = { chave: false, lanterna: false, pedecabra: false };
+        let bonnieState = "ESCRITORIO", activeCam = 1;
+        let playerRotation = { yaw: 0, pitch: 0 }; // Para controle de 360 graus
+
+        const camNames = ["PALCO", "CORREDOR LESTE", "CORREDOR OESTE", "COZINHA", "DEPÓSITO", "BANHEIROS", "KIDS ZONE", "PALCO 2", "BACKSTAGE", "ENTRADA", "ARCADE", "SALA A", "SALA B", "PEÇAS", "SALA TÉCNICA", "VENT NORTE", "VENT SUL", "CORREDOR FINAL", "ESCRITÓRIO"];
+        const CAM_IMAGES = {
+            "CAM 01": "https://i.imgur.com/gK2J9B3.jpeg", // Placeholder para o palco com alçapão
+            "CAM 10": "https://i.imgur.com/KdfSIdS.png", // Placeholder para a entrada
+            "default": "https://via.placeholder.com/800x450/000000/FFFFFF?text=SINAL+INST%C3%81VEL"
+        };
+        const JUMPSCARE_IMAGES = {
+            fredbear: "https://i.imgur.com/n14S432.png", // Placeholder Fredbear
+            bonz: "https://i.imgur.com/8f89o45.png",     // Placeholder Bonz
+        };
+
+        // --- GAME START & ENGINE INIT ---
+        function startGame() {
+            document.getElementById('menu-inicial').style.opacity = '0';
+            setTimeout(() => {
+                document.getElementById('menu-inicial').style.display = 'none';
+                document.getElementById('hud-container').style.display = 'block';
+                initThreeJS();
+            }, 1000);
+        }
+
+        function initThreeJS() {
+            scene = new THREE.Scene();
+            scene.fog = new THREE.FogExp2(0x000000, 0.08); // Realismo de nevoeiro
+
+            camera = new THREE.PerspectiveCamera(75, window.innerWidth/window.innerHeight, 0.1, 1000);
+            renderer = new THREE.WebGLRenderer({ antialias: true });
+            renderer.setSize(window.innerWidth, window.innerHeight);
+            renderer.shadowMap.enabled = true; // Sombras
+            document.body.appendChild(renderer.domElement);
+
+            // Luz Ambiente e Lanterna
+            scene.add(new THREE.AmbientLight(0x404040, 0.3));
+            flashLight = new THREE.SpotLight(0xffffff, 0); // Começa desligada
+            flashLight.angle = Math.PI/7; flashLight.penumbra = 0.5; flashLight.castShadow = true;
+            scene.add(flashLight); scene.add(flashLight.target);
+
+            // Ambiente Inicial: Estrada e Balde
+            const road = new THREE.Mesh(new THREE.PlaneGeometry(100, 100), new THREE.MeshStandardMaterial({color: 0x050505, roughness: 0.8}));
+            road.rotation.x = -Math.PI/2; road.receiveShadow = true; scene.add(road);
+            const bucket = new THREE.Mesh(new THREE.CylinderGeometry(0.3, 0.2, 0.6), new THREE.MeshStandardMaterial({color: 0x333333}));
+            bucket.position.set(3, 0.3, -8); bucket.userData = { type: "item", id: "chave" }; scene.add(bucket);
+
+            camera.position.set(0, 1.6, 5); // Posição inicial do jogador
+            setupInputControls();
+            buildMonitorUI();
+            currentState = "EXTERIOR_WALK";
+            gameLoop();
+        }
+
+        // --- INPUTS DO JOGADOR ---
+        function setupInputControls() {
+            window.addEventListener('mousemove', (e) => {
+                if(pcOpen || currentState === "JUMPSCARE" || currentState === "POST_CREDITS") return;
+                playerRotation.yaw -= e.movementX * 0.002;
+                playerRotation.pitch = Math.max(-0.8, Math.min(0.8, playerRotation.pitch - e.movementY * 0.002));
+                camera.rotation.set(playerRotation.pitch, playerRotation.yaw, 0, 'YXZ');
+                
+                flashLight.position.copy(camera.position);
+                const v = new THREE.Vector3(0,0,-1).applyQuaternion(camera.quaternion);
+                flashLight.target.position.copy(camera.position.clone().add(v));
+            });
+
+            window.addEventListener('keydown', (e) => {
+                if(e.key.toLowerCase() === 'f' && items.lanterna) toggleFlashlight();
+                if(e.key === 'Control' && currentState === "ESCRITORIO") toggleMonitor();
+            });
+        }
+
+        function toggleFlashlight() {
+            flashLight.intensity = flashLight.intensity > 0 ? 0 : 2;
+            // Efeito sonoro de click de lanterna
+        }
+
+        // --- GAME LOOP E GERENCIAMENTO DE ESTADO ---
+        function gameLoop() {
+            requestAnimationFrame(gameLoop);
+            
+            // Lógica de Movimento e Interação
+            if(currentState === "EXTERIOR_WALK") {
+                if(camera.position.z > -6) camera.position.z -= 0.03;
+                else { currentState = "EXTERIOR_PROMPT"; showPrompt("Pegar chave no balde."); }
+            }
+
+            // Lógica de Sobrevivência no Escritório
+            if(currentState === "ESCRITORIO" && !pcOpen) {
+                let mod = (bonnieState === "ESCRITORIO") ? 0.02 : 0.05; // Bonnie reduz sonolência
+                sonolencia += mod;
+                document.getElementById('sono-fill').style.width = sonolencia + "%";
+                if(sonolencia >= 100) triggerFinalNightmare(); // Ativa o pesadelo
+            }
+
+            renderer.render(scene, camera);
+        }
+
+        // --- FUNÇÕES DE INTERAÇÃO COM CENÁRIO ---
+        function showPrompt(text) {
+            const p = document.getElementById('interact-prompt');
+            p.innerText = text;
+            p.style.display = 'block';
+        }
+
+        function onInteract() {
+            if(currentState === "EXTERIOR_PROMPT" && !items.chave) {
+                items.chave = true;
+                document.getElementById('obj-task').innerText = "Chave coletada! Entre na pizzaria pela porta lateral.";
+                document.getElementById('interact-prompt').style.display = 'none';
+                setTimeout(enterBuilding, 2000);
+            }
+            // Adicionar interações para pegar pé de cabra/lanterna etc.
+        }
+
+        function enterBuilding() {
+            currentState = "INTERIOR_ENTRADA";
+            scene.background = new THREE.Color(0x020202); // Mudar para ambiente escuro interno
+            camera.position.set(0, 1.6, 0); // Posição dentro da pizzaria
+            document.getElementById('obj-task').innerText = "Pegue a Lanterna e o Pé de Cabra na mesa próxima.";
+            
+            // Simulação de coletar itens
+            setTimeout(() => {
+                items.lanterna = true;
+                items.pedecabra = true;
+                document.getElementById('obj-task').innerText = "Agora, siga para o Escritório de Segurança.";
+                currentState = "ESCRITORIO";
+                setupOfficeEnvironment();
+                document.getElementById('static-fx').style.display = 'block'; // Ativa estática visual
+            }, 3000);
+        }
+
+        function setupOfficeEnvironment() {
+            // Adicionar Meshes do escritório, paredes, mesa, etc.
+            const officeRoom = new THREE.Mesh(new THREE.BoxGeometry(15, 10, 15), new THREE.MeshStandardMaterial({color: 0x111111, roughness: 0.9}));
+            officeRoom.position.y = 5; officeRoom.receiveShadow = true; scene.add(officeRoom);
+            
+            // Duto do Teto (ponto de ataque do Nossey)
+            const ventCover = new THREE.Mesh(new THREE.PlaneGeometry(2, 2), new THREE.MeshStandardMaterial({color: 0x000000, metalness: 0.5}));
+            ventCover.rotation.x = Math.PI/2; ventCover.position.set(0, 4.9, -3); scene.add(ventCover);
+            
+            // Bonnie como um mesh simples no escritório (poderia ser um modelo 3D)
+            const bonnieAlly = new THREE.Mesh(new THREE.BoxGeometry(1, 2, 1), new THREE.MeshStandardMaterial({color: 0x0000ff}));
+            bonnieAlly.position.set(-4, 0, -2); scene.add(bonnieAlly);
+        }
+
+        // --- FUNÇÕES DO MONITOR ---
+        function buildMonitorUI() {
+            const grid = document.getElementById('cam-controls');
+            camNames.forEach((name, i) => {
+                const b = document.createElement('button');
+                b.className = 'cam-node'; b.innerText = "CAM " + (i+1);
+                b.onclick = () => {
+                    activeCam = i+1;
+                    document.getElementById('cam-label').innerText = `CAM ${activeCam} - ${name}`;
+                    document.getElementById('cam-feed-img').src = CAM_IMAGES[`CAM ${activeCam}`] || CAM_IMAGES['default'];
+                    document.querySelectorAll('.cam-node').forEach(n => n.classList.remove('active'));
+                    b.classList.add('active');
+                };
+                grid.appendChild(b);
+            });
+            document.getElementById('btn-tab-cams').click(); // Abrir Câmeras por padrão
+        }
+
+        function toggleMonitor() {
+            if(currentState !== "ESCRITORIO") return;
+            pcOpen = !pcOpen;
+            document.getElementById('monitor-ui').style.display = pcOpen ? 'flex' : 'none';
+            // Consumo de energia
+            if(pcOpen) energia -= 5;
+            document.getElementById('power-fill').style.width = energia + "%";
+        }
+
+        function setTab(tab) {
+            document.getElementById('cam-content').style.display = tab === 'cams' ? 'flex' : 'none';
+            document.getElementById('bonnie-content').style.display = tab === 'bonnie' ? 'block' : 'none';
+            document.getElementById('btn-tab-cams').classList.toggle('active', tab === 'cams');
+            document.getElementById('btn-tab-bonnie').classList.toggle('active', tab === 'bonnie');
+        }
+
+        function cmdBonnie(loc) {
+            bonnieState = loc;
+            document.getElementById('bonnie-pos').innerText = loc;
+            // Efeito sonoro de robô se movendo
+            energia -= 2; // Custo de energia para mover Bonnie
+            document.getElementById('power-fill').style.width = energia + "%";
+        }
+
+        // --- JUMPSCARE & FINAL DO CAPÍTULO ---
+        function triggerFinalNightmare() {
+            currentState = "JUMPSCARE";
+            pcOpen = false;
+            document.getElementById('monitor-ui').style.display = 'none';
+            document.getElementById('hud-container').style.display = 'none';
+            document.body.classList.add('shake-camera'); // Efeito de tela tremendo
+            
+            const overlay = document.getElementById('jumpscare-overlay');
+            overlay.style.display = 'flex';
+            document.getElementById('jumpscare-img').src = JUMPSCARE_IMAGES.fredbear;
+            document.getElementById('jumpscare-text').innerText = "EVAN, NÃO!!!";
+            
+            setTimeout(() => {
+                document.body.classList.remove('shake-camera');
+                overlay.style.opacity = '0';
+                setTimeout(showPostCredits, 1500); // Transição para pós-créditos
+            }, 2500); // Duração do jumpscare
+        }
+
+        // --- CENA PÓS-CRÉDITOS ---
+        function showPostCredits() {
+            currentState = "POST_CREDITS";
+            document.getElementById('jumpscare-overlay').style.display = 'none';
+            const postCredits = document.getElementById('post-credits-overlay');
+            postCredits.style.display = 'flex';
+            postCredits.style.opacity = '1';
+
+            let lineIndex = 0;
+            const lines = [
+                "", // Linha vazia inicial
+                "CAM 01 - PALCO [04:12 AM]",
+                "Bonz emite um chiado robótico...",
+                "Outras silhuetas se movem no palco.",
+                "O alçapão se abre com um rangido metálico.",
+                "Bonz arremessa um por um no buraco.",
+                "Sons de metal se despedaçando ecoam...",
+                "Uma luz vermelha surge do alçapão.",
+                "Bonz se desfaz de sua própria pele...",
+                "Uma massa de cabos e olhos alaranjados.",
+                "A voz de Michael... 'Eu vou te consertar...'",
+                "CAM 10 - ENTRADA PRINCIPAL [04:18 AM]",
+                "Porta aberta. Marcas de óleo azul. Rumo à floresta.",
+                "BONNIE: FUGITIVO.",
+                "O SISTEMA ESTÁ APRENDENDO. CAPÍTULO 2 EM BREVE.",
+                "FIM."
+            ];
+
+            const postImg = document.getElementById('post-credits-img');
+            const postLabel = document.getElementById('post-credits-cam-feed').querySelector('.cam-label');
+            const postSubLabel = document.getElementById('post-credits-sublabel');
+            const postText = document.getElementById('post-credits-text-line');
+
+            function displayNextLine() {
+                if (lineIndex < lines.length) {
+                    const currentLine = lines[lineIndex];
+                    if (currentLine.startsWith("CAM 01") || currentLine.startsWith("CAM 10")) {
+                        postLabel.innerText = currentLine;
+                        postText.innerText = "";
+                        postImg.src = currentLine.includes("CAM 01") ? CAM_IMAGES["CAM 01"] : CAM_IMAGES["CAM 10"];
+                        if (currentLine.includes("CAM 01")) { // Alçapão aberto no palco
+                             postSubLabel.innerText = "ALÇAPÃO ABERTO";
+                        } else if (currentLine.includes("CAM 10")) { // Porta aberta
+                            postSubLabel.innerText = "PORTA ABERTA - VAZAMENTO DE ÓLEO";
+                        }
+                    } else if (currentLine.startsWith("BONNIE: FUGITIVO.")) {
+                        postText.innerText = currentLine;
+                        postSubLabel.innerText = ""; // Limpa sublabel para texto principal
+                    } else {
+                        postText.innerText = currentLine;
+                    }
+                    lineIndex++;
+                    setTimeout(displayNextLine, currentLine.length > 30 ? 4000 : 2500); // Ajusta tempo
+                } else {
+                    setTimeout(() => {
+                        // Reinicia ou mostra uma tela de agradecimento final
+                        alert("Obrigado por jogar Bonz's: Capítulo 1! Espero que tenha gostado do gostinho do que está por vir!");
+                        location.reload();
+                    }, 5000);
+                }
+            }
+            displayNextLine();
+        }
+    </script>
+</body>
+</html>
